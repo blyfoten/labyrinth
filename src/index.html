@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labyrinth</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #d9d6cf; }
+  body { font: 500 15px/1.4 system-ui, sans-serif; color: #2b2622; }
+  canvas { display: block; touch-action: none; }
+  header { position: fixed; top: 14px; left: 18px; display: flex; gap: 24px; pointer-events: none; font-variant-numeric: tabular-nums; }
+  header b { font-size: 20px; font-weight: 600; }
+  footer { position: fixed; left: 16px; right: 16px; bottom: 14px; display: flex; flex-wrap: wrap-reverse; align-items: center;
+    gap: 10px 20px; pointer-events: none; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; pointer-events: auto; }
+  p { margin: 0; }
+  button { font: inherit; font-size: 14px; line-height: 1; color: inherit; background: #f6f4ef; border: 1px solid #a89f92;
+    border-radius: 6px; padding: 13px 14px; cursor: pointer; }
+  button:hover { background: #fff; }
+  button[aria-pressed=true] { background: #8f2a17; border-color: #8f2a17; color: #fff; }
+  :focus-visible { outline: 2px solid #2b2622; outline-offset: 2px; }
+  [hidden] { display: none; }
+  dialog { box-sizing: border-box; max-height: calc(100vh - 32px); overflow: auto; width: min(400px, calc(100vw - 32px)); border: 1px solid #a89f92; border-radius: 10px; padding: 22px;
+    background: #f6f4ef; color: inherit; }
+  dialog::backdrop { background: rgb(43 38 34 / .35); }
+  h2 { margin: 0 0 16px; font-size: 20px; font-weight: 600; }
+  label { display: flex; justify-content: space-between; }
+  select { width: 100%; font: inherit; font-size: 14px; color: inherit; background: #fff; border: 1px solid #a89f92; border-radius: 6px;
+    padding: 9px 8px; margin: 6px 0 18px; }
+  input { width: 100%; height: 28px; margin: 2px 0 0; accent-color: #7a4a26; }
+  small { display: block; margin-bottom: 18px; font-size: 13px; font-weight: 400; color: #5d544b; }
+  dialog div { display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<header><span>Time <b id="time">0:00.0</b></span><span>Route <b id="progress">0%</b></span><span>Best <b id="best">0%</b></span></header>
+<footer>
+  <nav aria-label="Game"><button id="restart">Restart</button><button id="insane" aria-pressed="false">Insane</button><button data-view="top">Top view</button><button data-view="angled">Angled view</button><button id="enter-vr" hidden>Enter VR</button><button id="open-settings">Settings</button></nav>
+  <p id="message" role="status"></p>
+</footer>
+<dialog id="settings" aria-labelledby="settings-title">
+  <h2 id="settings-title">Settings</h2>
+  <label for="keySmoothing">Keyboard smoothing <output id="keySmoothing-value"></output></label>
+  <input id="keySmoothing" name="keySmoothing" type="range" min="0" max="1500" step="50" data-unit=" ms">
+  <small>Time from pressing a key until the board is fully tilted. 0 is instant.</small>
+  <label for="keyStrength">Keyboard tilt <output id="keyStrength-value"></output></label>
+  <input id="keyStrength" name="keyStrength" type="range" min="20" max="100" step="5" data-unit="%">
+  <small>How far a held key tilts the board.</small>
+  <label for="padMode">Gamepad sticks</label>
+  <select id="padMode" name="padMode">
+    <option value="left">Left stick tilts the whole board</option>
+    <option value="right">Right stick tilts the whole board</option>
+    <option value="split">Left: left/right, right: forward/back</option>
+  </select>
+  <label for="deadZone">Gamepad dead zone <output id="deadZone-value"></output></label>
+  <input id="deadZone" name="deadZone" type="range" min="0" max="40" step="1" data-unit="%">
+  <small>Raise this if the board drifts with the stick released.</small>
+  <label for="vrAngle">VR controller range <output id="vrAngle-value"></output></label>
+  <input id="vrAngle" name="vrAngle" type="range" min="10" max="60" step="5" data-unit="°">
+  <small>How far you lean the controller for full tilt.</small>
+  <div><button id="defaults" type="button">Reset to defaults</button><form method="dialog"><button>Done</button></form></div>
+</dialog>
+<script type="module">/*BUNDLE*/</script>
+</body>
+</html>

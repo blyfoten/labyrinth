@@ -1,0 +1,10 @@
+services:
+  labyrinth:
+    image: nginx:alpine
+    container_name: labyrinth
+    restart: unless-stopped
+    ports:
+      - "172.17.0.1:3170:80"
+    # Serve only public/, so the source and compose file are never in the web root.
+    volumes:
+      - ./public:/usr/share/nginx/html:ro
