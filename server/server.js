@@ -9,7 +9,10 @@ import { gzipSync } from 'node:zlib';
 import { replay, HOLD, DT } from '../src/physics.js';
 import { rules } from './rules.js';
 
-const BOARDS = { normal: 'normal', vr: 'normal', insane: 'insane' }; // leaderboard → physics mode
+const BOARDS = { // leaderboard → physics mode, dust
+  normal: ['normal', false], vr: ['normal', false], insane: ['insane', false],
+  'normal-dust': ['normal', true], 'vr-dust': ['normal', true], 'insane-dust': ['insane', true],
+};
 const KEEP = 100, SHOW = 10;
 const MAX_SECONDS = 600, MAX_SAMPLES = (2 * MAX_SECONDS) / (HOLD * DT);
 const MAX_BODY = 512 * 1024;
@@ -56,10 +59,11 @@ export function createApp({ dataDir, page }) {
     if (played !== rules) throw new Refused(409, 'version');
     if (!Array.isArray(log) || log.length % 2 || !log.every((n) => Number.isInteger(n) && Math.abs(n) <= 1000)) throw new Refused(400, 'log');
     if (log.length > MAX_SAMPLES) throw new Refused(400, 'long');
-    const run = replay(BOARDS[board], log);
+    const [mode, dust] = BOARDS[board];
+    const run = replay(mode, log, dust);
     if (run.state !== 'won') throw new Refused(422, 'unfinished');
 
-    const time = Math.round(run.time * 1000) / 1000;
+    const time = Math.floor(run.time * 1000) / 1000; // the game rounds down too
     const scores = load(), key = name.toLowerCase();
     const old = scores[board].find((s) => s.name.toLowerCase() === key);
     const improved = !old || time < old.time;

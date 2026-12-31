@@ -32,7 +32,7 @@ test('a recorded run plays back to exactly the same result', () => {
 test('the physics only uses arithmetic that is identical in every browser', () => {
   const code = readFileSync(new URL('../src/physics.js', import.meta.url), 'utf8').replace(/\/\/.*/g, '');
   const used = new Set([...code.matchAll(/Math\.(\w+)/g)].map((m) => m[1]));
-  for (const f of used) assert.ok(['PI', 'sqrt', 'min', 'max', 'round'].includes(f), `Math.${f}`);
+  for (const f of used) assert.ok(['PI', 'sqrt', 'min', 'max', 'round', 'floor'].includes(f), `Math.${f}`);
   assert.ok(!code.includes('**'));
 });
 
@@ -41,7 +41,7 @@ test('saves a finished run with the time the server measured', async () => {
   assert.equal(r.status, 200); assert.equal(r.rank, 1);
   assert.ok(Math.abs(r.time - won.time) < 0.001);
   const scores = await (await fetch(`${url}/api/scores`)).json();
-  assert.deepEqual(scores, { normal: [{ name: 'Ada', time: r.time }], vr: [], insane: [] });
+  assert.deepEqual(scores, { normal: [{ name: 'Ada', time: r.time }], vr: [], insane: [], 'normal-dust': [], 'vr-dust': [], 'insane-dust': [] });
 });
 
 test('keeps one entry per name, and separate boards', async () => {
@@ -49,6 +49,15 @@ test('keeps one entry per name, and separate boards', async () => {
   const r = await post({ ...run, name: 'Bo' });
   assert.equal(r.rank, 2, 'an equal time ranks behind the earlier one');
   assert.equal((await post({ ...run, board: 'vr', name: 'Bo' })).scores.vr.length, 1);
+});
+
+test('a dusty run is replayed with its grains, and has its own board', async () => {
+  const dusty = autopilot(true);
+  assert.equal(dusty.state, 'won'); assert.ok(dusty.crushed.size > 100); assert.notEqual(dusty.time, won.time);
+  const r = await post({ ...run, board: 'normal-dust', log: dusty.log });
+  assert.equal(r.status, 200); assert.ok(Math.abs(r.time - dusty.time) < 0.001);
+  assert.equal((await post({ ...run, log: dusty.log })).status, 422);
+  assert.equal((await post({ ...run, board: 'normal-dust' })).status, 422);
 });
 
 test('refuses runs that do not finish, are for another version or make no sense', async () => {

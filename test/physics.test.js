@@ -48,6 +48,19 @@ test('drops through every hole', () => {
   for (const [x, y] of holes) { const g = at(x + holeRadius - 4, y); run(g, 1.5); assert.equal(g.state, 'lost', `hole ${x},${y}`); assert.ok(g.balls[0].p[2] <= -200); }
 });
 
+test('dust slows the ball and turns it, without stopping it for good', () => {
+  const lane = (dust) => {
+    const g = createGame('normal', dust); g.state = 'playing'; g.target = [-0.3, 0];
+    const [b] = g.balls; b.p = [...toBoard([530, 50]), R];
+    run(g, 5, () => { if (g.balls[0].p[0] < toBoard([430, 0])[0]) g.state = 'ready'; });
+    return { time: g.time, turn: Math.abs(b.v[1] / b.v[0]), crushed: g.crushed.size };
+  };
+  const clean = lane(false), dusty = lane(true);
+  assert.ok(clean.turn < 1e-9 && clean.crushed === 0);
+  assert.ok(dusty.time > clean.time && dusty.time < 2 * clean.time, `${dusty.time} vs ${clean.time}`);
+  assert.ok(dusty.turn > 0.01 && dusty.crushed > 2);
+});
+
 test('the whole route can be completed by steering the board', () => {
   const g = autopilot();
   console.log(`autopilot: ${g.state}, ${g.time.toFixed(1)} s, ${Math.round(100 * g.balls[0].progress / routeLength)} %`);

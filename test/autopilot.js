@@ -1,8 +1,8 @@
 // Steers one ball along the route; used by the tests to produce a real winning run.
 import { createGame, step, pointAt, routeLength, G, MAX_TILT } from '../src/physics.js';
 
-export function autopilot() {
-  const g = createGame(); g.state = 'playing';
+export function autopilot(dust = false) {
+  const g = createGame('normal', dust); g.state = 'playing';
   const [ball] = g.balls, a = (MAX_TILT * G * 5) / 7;
   for (let s = 0; g.state === 'playing' && g.time < 260; step(g)) {
     let q = pointAt(s);

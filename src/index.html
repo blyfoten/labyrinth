@@ -34,6 +34,8 @@
   #save label { margin: 12px 0 6px; }
   #save small { margin: 6px 0 0; }
   #name { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: inherit; background: #fff; border: 1px solid #a89f92; border-radius: 6px; padding: 8px 10px; }
+  .check { justify-content: flex-start; align-items: center; gap: 8px; margin-top: 14px; }
+  .check input { width: 18px; height: 18px; margin: 0; accent-color: #8f2a17; }
   table { width: 100%; margin: 14px 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th { font-size: 13px; font-weight: 500; color: #5d544b; text-align: left; }
   th, td { padding: 6px 8px; border-bottom: 1px solid #d8d1c5; }
@@ -70,9 +72,6 @@
   <label for="vrAngle">VR controller range <output id="vrAngle-value"></output></label>
   <input id="vrAngle" name="vrAngle" type="range" min="10" max="60" step="5" data-unit="°">
   <small>How far you lean the controller for full tilt.</small>
-  <label for="dustAmount">Dust <output id="dustAmount-value"></output></label>
-  <input id="dustAmount" name="dustAmount" type="range" min="20" max="100" step="5" data-unit="%">
-  <small>How thick the layer is when you sprinkle dust. It does not change how the ball rolls.</small>
   <div><button id="defaults" type="button">Reset to defaults</button><form method="dialog"><button>Done</button></form></div>
 </dialog>
 <dialog id="leaderboard" aria-labelledby="scores-title">
@@ -84,6 +83,7 @@
     <small>Everyone who plays can see the name.</small>
   </form>
   <nav aria-label="Leaderboards"><button type="button" data-board="normal">Normal</button><button type="button" data-board="vr">VR</button><button type="button" data-board="insane">Insane</button></nav>
+  <label class="check"><input id="dusty" type="checkbox"> With dust</label>
   <table><thead><tr><th scope="col">No.</th><th scope="col">Name</th><th scope="col">Time</th></tr></thead><tbody id="scores"></tbody></table>
   <p id="scores-empty" hidden>No times here yet. Finish the route to set the first one.</p>
   <p id="scores-status" role="status"></p>

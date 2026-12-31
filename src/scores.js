@@ -14,7 +14,7 @@ const PROBLEMS = {
 export function createScores(dialog, { rules, store }) {
   const $ = (id) => dialog.querySelector(`#${id}`);
   const tabs = [...dialog.querySelectorAll('[data-board]')], form = $('save'), name = $('name'), status = $('scores-status');
-  let shown = 'normal', scores = null, mine = null; // mine: the entry just saved, to point it out
+  let shown = 'normal', dusty = false, scores = null, mine = null; // mine: the entry just saved, to point it out
   let run = null;                                   // finished run that has not been saved yet
   name.value = store.get('labyrinth.name', { name: '' }).name;
   // A steering key still held down when the window opens must not end up in the name.
@@ -27,14 +27,18 @@ export function createScores(dialog, { rules, store }) {
     return data;
   }
 
+  const select = (board) => { [shown] = board.split('-'); dusty = board.endsWith('-dust'); };
+
   function show() {
+    const board = shown + (dusty ? '-dust' : '');
     for (const t of tabs) t.setAttribute('aria-pressed', t.dataset.board === shown);
+    $('dusty').checked = dusty;
     form.hidden = !run;
-    if (run) $('result').textContent = `You made it in ${secs(run.time, 2)}${run.board === 'vr' ? ' in VR' : run.board === 'insane' ? ' in insane mode' : ''}.`;
-    const list = scores?.[shown] ?? [];
+    if (run) $('result').textContent = `You made it in ${secs(run.time, 2)}${{ v: ' in VR', i: ' in insane mode' }[run.board[0]] ?? ''}${run.board.endsWith('-dust') ? ' with dust' : ''}.`;
+    const list = scores?.[board] ?? [];
     $('scores').replaceChildren(...list.map((s, i) => {
       const row = document.createElement('tr');
-      if (mine && mine.board === shown && mine.rank === i + 1) row.className = 'mine';
+      if (mine && mine.board === board && mine.rank === i + 1) row.className = 'mine';
       for (const text of [i + 1, s.name, secs(s.time, 2)]) row.appendChild(document.createElement('td')).textContent = text;
       return row;
     }));
@@ -42,7 +46,7 @@ export function createScores(dialog, { rules, store }) {
   }
 
   async function open(board) {
-    shown = run?.board ?? board; status.textContent = '';
+    select(run?.board ?? board); status.textContent = '';
     show();
     if (!dialog.open) dialog.showModal();
     if (run && !name.value) name.focus(); else (run ? $('save-button') : $('scores-close')).focus();
@@ -51,6 +55,7 @@ export function createScores(dialog, { rules, store }) {
   }
 
   for (const t of tabs) t.addEventListener('click', () => { shown = t.dataset.board; show(); });
+  $('dusty').addEventListener('change', (e) => { dusty = e.target.checked; show(); });
   $('scores-close').addEventListener('click', () => dialog.close());
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -61,7 +66,7 @@ export function createScores(dialog, { rules, store }) {
       store.set('labyrinth.name', { name: name.value });
       ({ scores } = r); mine = { board: sent.board, rank: r.rank };
       if (run === sent) run = null;
-      shown = sent.board;
+      select(sent.board);
       status.textContent = r.best < r.time ? `Your best is still ${secs(r.best, 2)}, number ${r.rank}.`
         : r.rank ? `Saved. You are number ${r.rank}.` : 'Your time did not make the top 100.';
       show(); $('scores-close').focus();

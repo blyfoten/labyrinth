@@ -18,7 +18,7 @@ Play it at **https://labyrinth.cfor.se**
 
 ## Leaderboard
 
-There is one list each for normal, VR and insane. After a finished run you can save the time under a name;
+There is one list each for normal, VR and insane, and the same three again for runs with dust. After a finished run you can save the time under a name;
 VR runs are offered for saving when you leave VR. Each name keeps its best time.
 
 The browser sends a recording of the steering, not a time. The server replays it with the same physics and
@@ -27,8 +27,9 @@ steering, or whether a VR run was really played in a headset.
 
 ## Dust
 
-*Sprinkle dust* covers the board, and the balls roll clean tracks through it. It is only visual, so times with
-and without dust are comparable. *Settings* controls how thick it is.
+*Sprinkle dust* covers the board with grainy dust. Each grain slows the ball and knocks it aside, then is
+crushed, so a track that has been rolled is smooth. The grains lie in the same places every time, and every
+run starts with a fresh layer.
 
 ## Controls
 
@@ -56,7 +57,7 @@ and `public/index.html` (served by the container). Opened directly, the page wor
 | File | Contents |
 |---|---|
 | `src/level.js` | Measured positions of holes, walls, frames and route |
-| `src/physics.js` | Rolling, spin, collisions, hole rims, scoring and replay. No rendering, so it runs in Node |
+| `src/physics.js` | Rolling, spin, collisions, hole rims, grains of dust, scoring and replay. No rendering, so it runs in Node |
 | `src/input.js` | Keyboard, gamepad, mouse and touch to board tilt |
 | `src/vr.js` | WebXR view, cage, hand-held map and controller tilt |
 | `src/dust.js` | Dust layer and the tracks through it |

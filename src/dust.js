@@ -1,8 +1,8 @@
-// Dust on the board. The balls roll clean tracks through it. It is only something to look at:
-// the physics does not know about it, so times with and without dust are comparable.
+// Draws the dust: a fine layer the balls roll clean tracks through, and the grains from physics.js that
+// knock them about. A grain disappears when it is crushed.
 import * as THREE from 'three';
 import { floor } from './level.js';
-import { R } from './physics.js';
+import { R, grains } from './physics.js';
 
 const FW = floor.x1 - floor.x0, FH = floor.y1 - floor.y0;
 
@@ -20,15 +20,31 @@ function makeGrain() {
       g.fillStyle = f; g.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r);
     }
   };
-  for (let i = 0; i < 160; i++) blob(25 + Math.random() * 60, i % 2 ? 255 : 0, 0.22);
-  for (let i = 0; i < 9000; i++) {
+  for (let i = 0; i < 160; i++) blob(15 + Math.random() * 45, i % 2 ? 255 : 0, 0.16);
+  for (let i = 0; i < 26000; i++) {
     const v = Math.random() < 0.55 ? 255 : 0, s = 1 + Math.random() * 1.6;
-    g.fillStyle = `rgba(${v},${v},${v},${0.15 + Math.random() * 0.4})`;
+    g.fillStyle = `rgba(${v},${v},${v},${0.25 + Math.random() * 0.5})`;
     g.fillRect(Math.random() * n, Math.random() * n, s, s);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   return t;
+}
+
+const AMOUNT = 0.5; // thickness of the fine layer
+
+function makeGrains() {
+  const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0),
+    new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, envMapIntensity: 0.6 }), grains.length);
+  const at = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), size = new THREE.Vector3();
+  const colors = ['#f4eee0', '#d3c19d', '#a58d68', '#857b6e', '#5f564c'].map((c) => new THREE.Color(c)), m = new THREE.Matrix4();
+  grains.forEach(([x, y, s], i) => {
+    q.setFromEuler(e.set(i, 2 * i, 3 * i));
+    mesh.setMatrixAt(i, m.compose(at.set(x, y, 0.3 * s), q, size.setScalar(s)));
+    mesh.setColorAt(i, colors[(i * 7) % colors.length]);
+  });
+  mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false;
+  return mesh;
 }
 
 export function createDust(renderer) {
@@ -71,6 +87,13 @@ export function createDust(renderer) {
     dustSize: { value: new THREE.Vector2(FW, FH) }, dustColor: { value: new THREE.Color('#e4ded2') },
   };
   const last = [];
+  const mesh = makeGrains(), whole = mesh.instanceMatrix.array.slice(), gone = new THREE.Matrix4().makeScale(0, 0, 0);
+  let crushed = null, hidden = 0;
+  function fresh() {
+    onTracks(() => { renderer.setClearColor(0, 0); renderer.clear(); });
+    last.length = 0; hidden = 0;
+    mesh.instanceMatrix.array.set(whole); mesh.instanceMatrix.addUpdateRange(0, whole.length); mesh.instanceMatrix.needsUpdate = true;
+  }
 
   return {
     // Lets dust settle on the upward faces of a material used on the tray.
@@ -97,27 +120,38 @@ export function createDust(renderer) {
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 1., dust);');
       };
     },
-    // A fresh, untouched layer.
-    sprinkle() { onTracks(() => { renderer.setClearColor(0, 0); renderer.clear(); }); uniforms.dustAmount.value = 0; },
-    // Lets the layer settle (or be wiped off) over about a second. Returns true while it changes.
-    settle(amount, dt) {
-      const u = uniforms.dustAmount, d = amount - u.value;
+    grains: mesh,
+    // Lets the dust fall and settle (or be wiped off) over about a second. Returns true while it changes.
+    settle(on, dt) {
+      const u = uniforms.dustAmount, amount = on ? AMOUNT : 0, d = amount - u.value;
+      mesh.visible = on;
       if (!d) return false;
       u.value = Math.abs(d) < 0.004 ? amount : u.value + d * Math.min(1, dt * (d > 0 ? 3 : 8));
+      mesh.position.z = on ? 120 * (1 - u.value / AMOUNT) ** 2 : 0;
       return true;
     },
-    // Sweep from each ball's previous position to where it is now.
-    sweep(balls) {
-      balls.forEach(({ p }, i) => {
-        const from = last[i];
-        if (p[2] < R - 2 || p[2] > R + 1.5) { last[i] = null; return; } // over a hole or in the air
-        if (from && Math.hypot(p[0] - from[0], p[1] - from[1]) < 1.5) return;
-        last[i] = [p[0], p[1]];
-        const { a, b } = stroke.material.uniforms;
-        b.value.set(p[0], p[1]); a.value.set(...(from ?? p));
-        onTracks(() => renderer.render(paper, above));
-      });
+    // Show what the balls have done to the dust. Every new run starts with an untouched layer.
+    follow(game) {
+      if (game.crushed !== crushed) { crushed = game.crushed; fresh(); }
+      if (crushed.size > hidden) {
+        let i = 0;
+        for (const k of crushed) if (i++ >= hidden) { mesh.setMatrixAt(k, gone); mesh.instanceMatrix.addUpdateRange(k * 16, 16); }
+        hidden = crushed.size; mesh.instanceMatrix.needsUpdate = true;
+      }
+      if (game.state === 'playing') sweep(game.balls);
     },
-    lift() { last.length = 0; },
   };
+
+  // Sweep from each ball's previous position to where it is now.
+  function sweep(balls) {
+    balls.forEach(({ p }, i) => {
+      const from = last[i];
+      if (p[2] < R - 2 || p[2] > R + 1.5) { last[i] = null; return; } // over a hole or in the air
+      if (from && Math.hypot(p[0] - from[0], p[1] - from[1]) < 1.5) return;
+      last[i] = [p[0], p[1]];
+      const { a, b } = stroke.material.uniforms;
+      b.value.set(p[0], p[1]); a.value.set(...(from ?? p));
+      onTracks(() => renderer.render(paper, above));
+    });
+  }
 }

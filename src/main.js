@@ -229,6 +229,7 @@ const steelMap = canvasTexture(512, 256, (g, w, h) => {
   }
 });
 steelMap.colorSpace = THREE.NoColorSpace;
+trayGroup.add(dust.grains);
 const ballMeshes = ['#dfe3e8', '#e09a3a'].map((color) => add(new THREE.SphereGeometry(R, 48, 32),
   new THREE.MeshStandardMaterial({ color, metalness: 1, roughness: 0.75, roughnessMap: steelMap, envMapIntensity: 2.2 }), trayGroup));
 const [ball] = ballMeshes; // steel; the second one is brass and only used in insane mode
@@ -300,10 +301,10 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
 };
 const settings = store.get('labyrinth.settings', DEFAULTS);
-const boardName = () => (vr.active ? 'vr' : sim.mode);
-const bestKey = () => ({ normal: 'labyrinth.best', vr: 'labyrinth.best.vr', insane: 'labyrinth.best.insane' })[boardName()];
+const boardName = () => (vr.active ? 'vr' : sim.mode) + (sim.dust ? '-dust' : ''); // which leaderboard this run counts for
+const bestKey = () => `labyrinth.best.${boardName()}`.replace('.normal', '').replace('-', '.');
 const loadBest = () => store.get(bestKey(), { percent: 0, time: null });
-const sim = createGame();
+const sim = createGame('normal', !!settings.dust);
 let best;
 const dialog = $('settings');
 const scores = createScores($('leaderboard'), { rules: RULES, store });
@@ -314,11 +315,11 @@ function start() {
   if (openDialog() || sim.state === 'playing' || sim.state === 'falling') return;
   if (sim.state !== 'ready') {
     if (performance.now() - endedAt < 500) return; // don't restart on a key meant for the last attempt
-    reset(sim); dust.lift();
+    reset(sim);
   }
   sim.state = 'playing';
 }
-function restart() { reset(sim); dust.lift(); input.release(); dirty = true; }
+function restart() { reset(sim); input.release(); dirty = true; }
 const vr = createVR({
   renderer, scene, camera, unit: S, settings,
   onTrigger() { input.takeVR(); start(); },
@@ -326,7 +327,7 @@ const vr = createVR({
   onExit() {
     controls.enabled = true; camera.fov = FOV; touched = false;
     setMode('normal'); resize();
-    if (scores.waiting) scores.open('vr');
+    if (scores.waiting) scores.open(boardName());
   },
 });
 trayGroup.add(vr.cage);
@@ -362,7 +363,7 @@ function hud() {
     store.set(bestKey(), best);
     if (sim.state === 'won') {
       scores.finished(boardName(), sim);
-      if (!vr.active) { input.release(); scores.open(sim.mode); }
+      if (!vr.active) { input.release(); scores.open(boardName()); }
     }
   }
   const again = coarse ? 'Tap to try again.' : 'Press an arrow key, push the stick or click to try again.';
@@ -385,7 +386,7 @@ $('open-scores').addEventListener('click', () => { input.release(); scores.open(
 function showDust() { $('dust').textContent = settings.dust ? 'Wipe off dust' : 'Sprinkle dust'; }
 $('dust').addEventListener('click', (e) => {
   settings.dust = !settings.dust; store.set('labyrinth.settings', settings);
-  if (settings.dust) { dust.sprinkle(); dust.lift(); }
+  sim.dust = settings.dust; setMode(sim.mode); // grains change how the ball rolls, so this starts a new run
   showDust(); e.currentTarget.blur();
 });
 showDust();
@@ -440,8 +441,8 @@ renderer.setAnimationLoop((now, frame) => {
     }
   }
   hud();
-  if (dust.settle(settings.dust ? settings.dustAmount / 100 : 0, dt)) dirty = true;
-  if (settings.dust && sim.state === 'playing') dust.sweep(sim.balls);
+  if (dust.settle(sim.dust, dt)) dirty = true;
+  if (sim.dust) dust.follow(sim);
   // Draw only when something moves.
   const moving = sim.state === 'playing' || sim.state === 'falling' || Math.hypot(...sim.tilt) > 1e-5;
   if (dirty || moving || vr.active) { dirty = false; draw(); }
