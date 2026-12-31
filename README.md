@@ -16,6 +16,20 @@ Play it at **https://labyrinth.cfor.se**
 
 ![VR view from inside the wire cage, with the hand-held map](docs/vr.png)
 
+## Leaderboard
+
+There is one list each for normal, VR and insane. After a finished run you can save the time under a name;
+VR runs are offered for saving when you leave VR. Each name keeps its best time.
+
+The browser sends a recording of the steering, not a time. The server replays it with the same physics and
+measures the time itself, so made-up times are refused. It cannot tell whether a person or a program did the
+steering, or whether a VR run was really played in a headset.
+
+## Dust
+
+*Sprinkle dust* covers the board, and the balls roll clean tracks through it. It is only visual, so times with
+and without dust are comparable. *Settings* controls how thick it is.
+
 ## Controls
 
 | Input | How it works |
@@ -37,23 +51,36 @@ npm run build
 ```
 
 The build bundles everything into one standalone page, written to `labyrinth.html` (open it directly)
-and `public/index.html` (served by the container).
+and `public/index.html` (served by the container). Opened directly, the page works without the leaderboard.
 
 | File | Contents |
 |---|---|
 | `src/level.js` | Measured positions of holes, walls, frames and route |
-| `src/physics.js` | Rolling, spin, collisions, hole rims and scoring. No rendering, so it runs in Node |
+| `src/physics.js` | Rolling, spin, collisions, hole rims, scoring and replay. No rendering, so it runs in Node |
 | `src/input.js` | Keyboard, gamepad, mouse and touch to board tilt |
 | `src/vr.js` | WebXR view, cage, hand-held map and controller tilt |
+| `src/dust.js` | Dust layer and the tracks through it |
+| `src/scores.js` | Leaderboard window and saving a run |
 | `src/main.js` | three.js scene, camera and game loop |
+| `server/server.js` | Serves the page and `/api/scores` |
+
+A replay must give exactly the same result in every browser and on the server. `src/physics.js` therefore only
+uses arithmetic and `Math.sqrt`, never `Math.sin` and similar, whose last digits differ between browsers.
 
 `node build.mjs --debug <file>` writes a copy that exposes the game state on `window` for browser tests.
 
 ## Host
 
-`docker-compose.yml` serves `public/` with nginx on `172.17.0.1:3170`, behind a reverse proxy.
-Run `npm run build` first; later builds go live without restarting the container.
+`docker-compose.yml` runs the server on `172.17.0.1:3170`, behind a reverse proxy that sets `X-Real-IP`
+(used to limit submissions to 10 a minute per address).
 
 ```bash
+npm run build
+mkdir -p data
 docker compose up -d
 ```
+
+Later builds of the page go live without a restart. After a change to `src/physics.js`, `src/level.js` or
+`server/`, also run `docker compose restart`; until then the server refuses times from the new page.
+
+Times are stored in `data/scores.json`. To remove an entry, delete it from that file; no restart is needed.

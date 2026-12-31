@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, reset, step, pointAt, routeLength, R, G, DT, MAX_TILT, toBoard } from '../src/physics.js';
+import { createGame, reset, step, routeLength, R, G, DT, MAX_TILT, toBoard } from '../src/physics.js';
+import { autopilot } from './autopilot.js';
 import { holes, holeRadius, walls, wallWidth } from '../src/level.js';
 
 const run = (g, sec, f) => { for (let i = 0; i < sec / DT; i++) { f?.(g); step(g); } return g; };
@@ -48,15 +49,7 @@ test('drops through every hole', () => {
 });
 
 test('the whole route can be completed by steering the board', () => {
-  const g = createGame(); g.state = 'playing';
-  let s = 0;
-  run(g, 260, () => {
-    if (g.state !== 'playing') return;
-    let q = pointAt(s);
-    while (s < routeLength && Math.hypot(q[0] - g.balls[0].p[0], q[1] - g.balls[0].p[1]) < 12) q = pointAt((s += 2));
-    const a = MAX_TILT * G * 5 / 7;
-    g.target = [0, 1].map((k) => Math.max(-1, Math.min(1, (22 * (q[k] - g.balls[0].p[k]) - 7 * g.balls[0].v[k]) / a)));
-  });
+  const g = autopilot();
   console.log(`autopilot: ${g.state}, ${g.time.toFixed(1)} s, ${Math.round(100 * g.balls[0].progress / routeLength)} %`);
   assert.equal(g.state, 'won');
 });

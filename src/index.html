@@ -17,7 +17,7 @@
   button { font: inherit; font-size: 14px; line-height: 1; color: inherit; background: #f6f4ef; border: 1px solid #a89f92;
     border-radius: 6px; padding: 13px 14px; cursor: pointer; }
   button:hover { background: #fff; }
-  button[aria-pressed=true] { background: #8f2a17; border-color: #8f2a17; color: #fff; }
+  button[aria-pressed=true], button.main { background: #8f2a17; border-color: #8f2a17; color: #fff; }
   :focus-visible { outline: 2px solid #2b2622; outline-offset: 2px; }
   [hidden] { display: none; }
   dialog { box-sizing: border-box; max-height: calc(100vh - 32px); overflow: auto; width: min(400px, calc(100vw - 32px)); border: 1px solid #a89f92; border-radius: 10px; padding: 22px;
@@ -27,15 +27,27 @@
   label { display: flex; justify-content: space-between; }
   select { width: 100%; font: inherit; font-size: 14px; color: inherit; background: #fff; border: 1px solid #a89f92; border-radius: 6px;
     padding: 9px 8px; margin: 6px 0 18px; }
-  input { width: 100%; height: 28px; margin: 2px 0 0; accent-color: #7a4a26; }
+  input[type=range] { width: 100%; height: 28px; margin: 2px 0 0; accent-color: #7a4a26; }
   small { display: block; margin-bottom: 18px; font-size: 13px; font-weight: 400; color: #5d544b; }
-  dialog div { display: flex; justify-content: space-between; }
+  dialog div { display: flex; justify-content: space-between; gap: 8px; }
+  #save { margin-bottom: 20px; }
+  #save label { margin: 12px 0 6px; }
+  #save small { margin: 6px 0 0; }
+  #name { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: inherit; background: #fff; border: 1px solid #a89f92; border-radius: 6px; padding: 8px 10px; }
+  table { width: 100%; margin: 14px 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { font-size: 13px; font-weight: 500; color: #5d544b; text-align: left; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid #d8d1c5; }
+  :is(th, td):first-child { width: 2em; }
+  :is(th, td):last-child { text-align: right; }
+  td:nth-child(2) { overflow-wrap: anywhere; }
+  .mine { background: #f0dcc0; font-weight: 650; }
+  #scores-status:not(:empty), #scores-empty { margin-bottom: 14px; }
 </style>
 </head>
 <body>
 <header><span>Time <b id="time">0:00.0</b></span><span>Route <b id="progress">0%</b></span><span>Best <b id="best">0%</b></span></header>
 <footer>
-  <nav aria-label="Game"><button id="restart">Restart</button><button id="insane" aria-pressed="false">Insane</button><button data-view="top">Top view</button><button data-view="angled">Angled view</button><button id="enter-vr" hidden>Enter VR</button><button id="open-settings">Settings</button></nav>
+  <nav aria-label="Game"><button id="restart">Restart</button><button id="insane" aria-pressed="false">Insane</button><button id="open-scores">Leaderboard</button><button id="dust">Sprinkle dust</button><button data-view="top">Top view</button><button data-view="angled">Angled view</button><button id="enter-vr" hidden>Enter VR</button><button id="open-settings">Settings</button></nav>
   <p id="message" role="status"></p>
 </footer>
 <dialog id="settings" aria-labelledby="settings-title">
@@ -58,7 +70,24 @@
   <label for="vrAngle">VR controller range <output id="vrAngle-value"></output></label>
   <input id="vrAngle" name="vrAngle" type="range" min="10" max="60" step="5" data-unit="°">
   <small>How far you lean the controller for full tilt.</small>
+  <label for="dustAmount">Dust <output id="dustAmount-value"></output></label>
+  <input id="dustAmount" name="dustAmount" type="range" min="20" max="100" step="5" data-unit="%">
+  <small>How thick the layer is when you sprinkle dust. It does not change how the ball rolls.</small>
   <div><button id="defaults" type="button">Reset to defaults</button><form method="dialog"><button>Done</button></form></div>
+</dialog>
+<dialog id="leaderboard" aria-labelledby="scores-title">
+  <h2 id="scores-title">Leaderboard</h2>
+  <form id="save" hidden>
+    <p id="result"></p>
+    <label for="name">Your name</label>
+    <div><input id="name" type="text" maxlength="20" required autocomplete="nickname"><button id="save-button" class="main">Save time</button></div>
+    <small>Everyone who plays can see the name.</small>
+  </form>
+  <nav aria-label="Leaderboards"><button type="button" data-board="normal">Normal</button><button type="button" data-board="vr">VR</button><button type="button" data-board="insane">Insane</button></nav>
+  <table><thead><tr><th scope="col">No.</th><th scope="col">Name</th><th scope="col">Time</th></tr></thead><tbody id="scores"></tbody></table>
+  <p id="scores-empty" hidden>No times here yet. Finish the route to set the first one.</p>
+  <p id="scores-status" role="status"></p>
+  <div><button id="scores-close" type="button">Close</button></div>
 </dialog>
 <script type="module">/*BUNDLE*/</script>
 </body>

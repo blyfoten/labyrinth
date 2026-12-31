@@ -1,10 +1,23 @@
 services:
   labyrinth:
-    image: nginx:alpine
+    image: node:24-alpine
     container_name: labyrinth
     restart: unless-stopped
+    init: true
+    user: "1000:1000"
+    read_only: true
+    working_dir: /app
+    command: node server/server.js
+    environment:
+      HOST: 0.0.0.0 # inside the container; published on the Docker bridge only
+      PORT: "3170"
+      DATA_DIR: /app/data
     ports:
-      - "172.17.0.1:3170:80"
-    # Serve only public/, so the source and compose file are never in the web root.
+      - "172.17.0.1:3170:3170"
+    # Only the page itself and /api/scores are served; everything else answers 404.
     volumes:
-      - ./public:/usr/share/nginx/html:ro
+      - ./package.json:/app/package.json:ro
+      - ./server:/app/server:ro
+      - ./src:/app/src:ro
+      - ./public:/app/public:ro
+      - ./data:/app/data

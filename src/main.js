@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { floor, holes, holeRadius, walls, wallWidth, wallHeight, frames, route, finish } from './level.js';
-import { createGame, reset, step, routeLength, R, DT, MAX_TILT } from './physics.js';
+import { createGame, reset, step, replay, routeLength, R, DT } from './physics.js';
 import { createInput, DEFAULTS } from './input.js';
 import { createVR } from './vr.js';
+import { createDust } from './dust.js';
+import { createScores, secs } from './scores.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const S = 0.01; // level units → scene units
@@ -90,6 +92,9 @@ const boardEdge = new THREE.MeshStandardMaterial({ color: '#6d4a2e', roughness: 
 const dark = new THREE.MeshStandardMaterial({ color: '#120d0a', roughness: 1, envMapIntensity: 0 });
 const black = new THREE.MeshStandardMaterial({ color: '#17171a', roughness: 0.32 });
 const white = new THREE.MeshStandardMaterial({ color: '#efece4', roughness: 0.4 });
+const wallPaint = black.clone();
+const dust = createDust(renderer);
+dust.cover(board); dust.cover(wallPaint);
 
 // ---------- geometry (level units; z is up inside this group) ----------
 const game = new THREE.Group();
@@ -148,7 +153,7 @@ function strip([ax, ay], [bx, by]) {
   return geo.rotateZ(Math.atan2(ay - by, bx - ax)).translate(px(ax), py(ay), 0);
 }
 // One mesh for all walls keeps the draw count low, which matters on a headset.
-add(mergeGeometries(walls.flatMap((w) => w.slice(1).map((p, i) => strip(w[i], p)))), black, trayGroup);
+add(mergeGeometries(walls.flatMap((w) => w.slice(1).map((p, i) => strip(w[i], p)))), wallPaint, trayGroup);
 
 // Wooden plank between two corners, grain along its longest side.
 function plank(x0, y0, x1, y1, bottom, top, mat = wood, parent = game) {
@@ -295,29 +300,33 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
 };
 const settings = store.get('labyrinth.settings', DEFAULTS);
-const bestKey = () => (sim.mode === 'insane' ? 'labyrinth.best.insane' : 'labyrinth.best');
+const boardName = () => (vr.active ? 'vr' : sim.mode);
+const bestKey = () => ({ normal: 'labyrinth.best', vr: 'labyrinth.best.vr', insane: 'labyrinth.best.insane' })[boardName()];
 const loadBest = () => store.get(bestKey(), { percent: 0, time: null });
 const sim = createGame();
-let best = loadBest();
+let best;
 const dialog = $('settings');
+const scores = createScores($('leaderboard'), { rules: RULES, store });
+const openDialog = () => document.querySelector('dialog[open]');
 let endedAt = 0, shownState = '';
 
 function start() {
-  if (dialog.open || sim.state === 'playing' || sim.state === 'falling') return;
+  if (openDialog() || sim.state === 'playing' || sim.state === 'falling') return;
   if (sim.state !== 'ready') {
     if (performance.now() - endedAt < 500) return; // don't restart on a key meant for the last attempt
-    reset(sim);
+    reset(sim); dust.lift();
   }
   sim.state = 'playing';
 }
-function restart() { reset(sim); input.release(); dirty = true; }
+function restart() { reset(sim); dust.lift(); input.release(); dirty = true; }
 const vr = createVR({
   renderer, scene, camera, unit: S, settings,
   onTrigger() { input.takeVR(); start(); },
-  onEnter() { if (dialog.open) dialog.close(); controls.enabled = false; setMode('normal'); },
+  onEnter() { openDialog()?.close(); controls.enabled = false; setMode('normal'); },
   onExit() {
     controls.enabled = true; camera.fov = FOV; touched = false;
-    input.release(); restart(); resize();
+    setMode('normal'); resize();
+    if (scores.waiting) scores.open('vr');
   },
 });
 trayGroup.add(vr.cage);
@@ -333,12 +342,12 @@ function setMode(mode) {
   $('insane').setAttribute('aria-pressed', mode === 'insane');
   restart();
 }
+best = loadBest();
 $('insane').addEventListener('click', (e) => { setMode(sim.mode === 'insane' ? 'normal' : 'insane'); e.currentTarget.blur(); });
 $('restart').addEventListener('click', (e) => { restart(); e.currentTarget.blur(); });
 
 const share = (balls) => Math.floor((100 * balls.reduce((sum, b) => sum + b.progress, 0)) / (routeLength * balls.length));
 const percent = () => share(sim.balls);
-const secs = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const coarse = matchMedia('(pointer: coarse)').matches;
 const HOW = coarse ? 'Drag on the screen to tilt the board.' : 'Tilt with the arrow keys, a gamepad stick, or click and steer with the mouse.';
 function hud() {
@@ -351,13 +360,17 @@ function hud() {
     if (percent() > best.percent) best.percent = percent();
     if (sim.state === 'won' && (best.time === null || sim.time < best.time)) best.time = sim.time;
     store.set(bestKey(), best);
+    if (sim.state === 'won') {
+      scores.finished(boardName(), sim);
+      if (!vr.active) { input.release(); scores.open(sim.mode); }
+    }
   }
   const again = coarse ? 'Tap to try again.' : 'Press an arrow key, push the stick or click to try again.';
   $('message').textContent = {
     ready: sim.mode === 'insane' ? 'Steel ball to the star, brass ball to the start arrow. Lose one and it is over.' : HOW,
     playing: '', falling: '',
     lost: `The ${sim.mode === 'insane' ? (sim.balls[0].p[2] < 0 ? 'steel ' : 'brass ') : ''}ball fell in at ${percent()}%. ${again}`,
-    won: `You made it in ${secs(sim.time)}. ${again}`,
+    won: `You made it in ${secs(sim.time, 2)}. ${again}`,
   }[sim.state];
   $('best').textContent = best.time !== null ? secs(best.time) : `${best.percent}%`;
 }
@@ -368,6 +381,14 @@ for (const el of dialog.querySelectorAll('input, select')) {
   dialog.addEventListener('defaults', show);
   show();
 }
+$('open-scores').addEventListener('click', () => { input.release(); scores.open(boardName()); });
+function showDust() { $('dust').textContent = settings.dust ? 'Wipe off dust' : 'Sprinkle dust'; }
+$('dust').addEventListener('click', (e) => {
+  settings.dust = !settings.dust; store.set('labyrinth.settings', settings);
+  if (settings.dust) { dust.sprinkle(); dust.lift(); }
+  showDust(); e.currentTarget.blur();
+});
+showDust();
 $('open-settings').addEventListener('click', () => { input.release(); dialog.showModal(); });
 $('defaults').addEventListener('click', () => {
   Object.assign(settings, DEFAULTS); store.set('labyrinth.settings', settings); dialog.dispatchEvent(new Event('defaults'));
@@ -381,7 +402,7 @@ function vrText() {
     playing: [`${secs(sim.time)}   ${percent()}%`, how],
     falling: ['Falling!', ' '],
     lost: [`You fell in at ${percent()}%`, 'Pull the trigger to try again'],
-    won: [`You made it in ${secs(sim.time)}`, 'Pull the trigger to play again'],
+    won: [`You made it in ${secs(sim.time, 2)}`, 'Leave VR to save it, trigger to replay'],
   }[sim.state];
 }
 function draw() {
@@ -406,7 +427,8 @@ renderer.setAnimationLoop((now, frame) => {
   if (!vr.active) controls.update();
   else input.setVR(vr.read(frame));
   sim.target = input.read(dt);
-  if (!dialog.open && !vr.paused) { // the game pauses while settings are open
+  const running = sim.state === 'playing' || sim.state === 'falling';
+  if (!vr.paused && !(running && openDialog())) { // the game pauses while a window is open
     for (left += dt; left >= DT; left -= DT) {
       step(sim);
       sim.balls.forEach(({ w }, i) => {
@@ -418,8 +440,10 @@ renderer.setAnimationLoop((now, frame) => {
     }
   }
   hud();
+  if (dust.settle(settings.dust ? settings.dustAmount / 100 : 0, dt)) dirty = true;
+  if (settings.dust && sim.state === 'playing') dust.sweep(sim.balls);
   // Draw only when something moves.
   const moving = sim.state === 'playing' || sim.state === 'falling' || Math.hypot(...sim.tilt) > 1e-5;
   if (dirty || moving || vr.active) { dirty = false; draw(); }
 });
-if (DEBUG) Object.assign(window, { sim, settings, camera, renderer, scene, vr });
+if (DEBUG) Object.assign(window, { sim, scores, dust, settings, camera, controls, renderer, scene, vr, replay, step, reset });

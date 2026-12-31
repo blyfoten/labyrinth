@@ -1,5 +1,5 @@
 // Turns keyboard, gamepad, mouse and touch into one tilt target: [right, away], each -1..1.
-export const DEFAULTS = { keySmoothing: 400, keyStrength: 70, padMode: 'left', deadZone: 12, vrAngle: 30 };
+export const DEFAULTS = { keySmoothing: 400, keyStrength: 70, padMode: 'left', deadZone: 12, vrAngle: 30, dustAmount: 45 };
 
 // On/off keys → gradual tilt. `ms` is the time to reach 95 % of the target; 0 is instant.
 export function filterStep(value, target, ms, dt) {

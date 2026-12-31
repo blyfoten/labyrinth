@@ -4,4 +4,6 @@ labyrinth.html
 public/
 # Source photos of the real board
 labyrinth-*-bw.png
+# Leaderboard entries
+data/
 .env
